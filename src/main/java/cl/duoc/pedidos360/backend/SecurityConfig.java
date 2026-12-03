@@ -105,6 +105,41 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/pedidos/**"
                 ).hasAuthority("SCOPE_access_as_user")
+                .requestMatchers(
+                    "/api/admin/**"
+                ).access((authentication, context) -> {
+
+                    var usuarioAutenticado = authentication.get();
+
+                    if (!(usuarioAutenticado.getPrincipal() instanceof Jwt jwt)) {
+                        return new org.springframework.security.authorization.AuthorizationDecision(false);
+                    }
+
+                    String correo = jwt.getClaimAsString("email");
+
+                    if (correo == null) {
+                        correo = jwt.getClaimAsString("preferred_username");
+                    }
+
+                    if (correo == null) {
+                        correo = jwt.getClaimAsString("unique_name");
+                    }
+
+                    if (correo == null) {
+                        correo = jwt.getClaimAsString("upn");
+                    }
+
+                    boolean autorizado =
+                        "cam.pascal@duocuc.cl".equalsIgnoreCase(correo)
+                        && jwt.getClaimAsStringList("roles") != null
+                        && jwt.getClaimAsStringList("roles").contains("ADMIN")
+                        && usuarioAutenticado.getAuthorities().stream()
+                            .anyMatch(authority ->
+                                "SCOPE_access_as_user".equals(authority.getAuthority())
+                            );
+
+                    return new org.springframework.security.authorization.AuthorizationDecision(autorizado);
+                })
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(oauth2 -> oauth2
